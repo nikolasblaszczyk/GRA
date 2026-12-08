@@ -921,7 +921,9 @@ select {
   position: absolute;
   left: 0;
   bottom: 24px;
-  transform: translate(-50%, -100%);
+  /* Etykieta pozostaje przypięta do pionka, ale kompensuje obrót i pochylenie kamery. */
+  transform: translate(-50%, -100%) rotateX(calc(-1 * var(--board-tilt, 60deg))) rotateZ(var(--cam-rot, 0deg));
+  transform-origin: 50% 100%;
   padding: 4px 9px;
   border: 1px solid rgba(255,255,255,.82);
   border-radius: 999px;
@@ -940,7 +942,7 @@ select {
 .pawn-status-bubble.visible {
   opacity: 1;
   visibility: visible;
-  transform: translate(-50%, -100%) translateY(-3px);
+  transform: translate(-50%, -100%) translateY(-3px) rotateX(calc(-1 * var(--board-tilt, 60deg))) rotateZ(var(--cam-rot, 0deg));
 }
 .pawn-status-bubble.thinking { background: rgba(48, 69, 91, .96); }
 .pawn-status-bubble.bought { background: rgba(31, 112, 67, .97); }
@@ -2408,6 +2410,10 @@ select {
             <option value="host">👑 Gospodarz pokoju (tworzy i uruchamia grę)</option>
             <option value="guest">🎟️ Dołączający gracz (łączy się kodem / linkiem)</option>
           </select>
+        </div>
+        <div class="online-field">
+          <label for="onlinePlayerNameInput">Twoja nazwa gracza</label>
+          <input id="onlinePlayerNameInput" type="text" maxlength="24" placeholder="Wpisz swoją nazwę" autocomplete="nickname">
         </div>
       </div>
       <div class="online-lobby-roster" id="onlineLobbyRoster">
@@ -4113,7 +4119,8 @@ const OnlineSync = (() => {
   }
 
   function getMyDisplayName() {
-    const raw = draftPlayers[0]?.name?.trim();
+    const onlineName = $('onlinePlayerNameInput')?.value?.trim();
+    const raw = onlineName || draftPlayers[0]?.name?.trim();
     if (raw) return raw.slice(0, 24);
     return role === 'host' ? 'Gospodarz' : 'Gracz Online';
   }
@@ -5557,6 +5564,38 @@ function connectCurrentOnlineLobby() {
   const chosenRole = $('onlineRoleSelect')?.value || 'host';
   OnlineSync.connect(code, chosenRole, handleOnlineMessage);
   OnlineSync.renderLobbyRoster();
+}
+
+function updateOnlinePlayerName() {
+  if (gameMode !== 'online' || !OnlineSync.isEnabled()) return;
+  const cleanName = String($('onlinePlayerNameInput')?.value || '').trim().slice(0, 24);
+  if (!cleanName) return;
+  if (draftPlayers[0]) draftPlayers[0].name = cleanName;
+
+  if (OnlineSync.getRole() === 'host') {
+    OnlineSync.registerLobbyPeer(OnlineSync.getClientId(), cleanName, 'host', null, 0);
+    if (players[0] && $('game') && !$('game').classList.contains('hidden')) {
+      players[0].name = cleanName;
+      buildPlayersHud();
+      render();
+      OnlineSync.send('state_sync', { snapshot: serializeGameState() });
+    }
+  } else {
+    OnlineSync.registerLobbyPeer(OnlineSync.getClientId(), cleanName, 'guest', null, myOnlineSlot);
+    OnlineSync.send('hello', { role: 'guest', playerName: cleanName });
+  }
+  OnlineSync.renderLobbyRoster();
+}
+
+if ($('onlinePlayerNameInput')) {
+  $('onlinePlayerNameInput').addEventListener('change', updateOnlinePlayerName);
+  $('onlinePlayerNameInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      $('onlinePlayerNameInput').blur();
+      updateOnlinePlayerName();
+    }
+  });
 }
 
 function setGameModeUI(mode) {
