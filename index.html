@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EuroGra 3D — Menu Główne, Offline (AI) i Online</title>
+  <title>EuroGra 3D — Online (PeerJS na 2 urządzeniach), Offline AI i Lokalnie</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #0b1020;
@@ -178,12 +179,17 @@
       transform: scale(0.99);
     }
 
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     .btn-primary {
       background: var(--accent);
       color: #fff;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background: var(--accent-hover);
     }
 
@@ -198,7 +204,7 @@
       border: 1px solid var(--border);
     }
 
-    .btn-secondary:hover {
+    .btn-secondary:hover:not(:disabled) {
       background: rgba(255, 255, 255, 0.14);
     }
 
@@ -282,11 +288,11 @@
       </div>
     </div>
 
-    <!-- EKRAN 1: GŁÓWNY WYBÓR TRYBU (OFFLINE AI / LOKALNIE / ONLINE) -->
+    <!-- EKRAN 1: GŁÓWNY WYBÓR TRYBU -->
     <section class="screen active" id="screen-main">
       <h1>Wybierz tryb gry</h1>
       <p class="subtitle">
-        Możesz zagrać offline z AI, lokalnie na jednym urządzeniu albo utworzyć/dołączyć do pokoju online.
+        Graj offline z AI, lokalnie na jednym urządzeniu albo online między dwoma różnymi urządzeniami.
       </p>
 
       <div style="margin-bottom: 18px;">
@@ -330,9 +336,9 @@
 
         <div class="card" style="grid-column: 1 / -1;">
           <div>
-            <h2>🌐 Gra Online (2 urządzenia)</h2>
+            <h2>🌐 Gra Online (2 różne urządzenia)</h2>
             <p>
-              Wejdź do lobby online: gospodarz tworzy pokój i czeka w poczekalni, a gość wpisuje kod i klika <strong>Dołącz do gry</strong>.
+              Synchronizacja między dwoma osobnymi urządzeniami (np. telefon + komputer). Gospodarz tworzy pokój, a gość wpisuje kod i klika <strong>Dołącz do gry</strong>.
             </p>
           </div>
           <button class="btn-success" id="btnOpenOnlineLobby">Przejdź do Trybu Online</button>
@@ -342,7 +348,7 @@
       <div class="status-msg" id="mainStatus" style="display:none;"></div>
     </section>
 
-    <!-- EKRAN 2: LOBBY ONLINE (BEZ ZAKŁADEK GRACZ / AI) -->
+    <!-- EKRAN 2: LOBBY ONLINE -->
     <section class="screen" id="screen-online-menu">
       <h1>Tryb Online</h1>
       <p class="subtitle">
@@ -353,7 +359,7 @@
         <div class="card">
           <div>
             <h2>🏠 Utwórz pokój (Gospodarz)</h2>
-            <p>Generuje kod pokoju i otwiera ekran oczekiwania na drugiego gracza.</p>
+            <p>Rejestruje pokój w sieci P2P i otwiera ekran oczekiwania na drugiego gracza.</p>
           </div>
           <button class="btn-primary" id="btnCreateRoom">Utwórz pokój</button>
         </div>
@@ -363,7 +369,7 @@
             <h2>🎟️ Dołącz do pokoju (Gość)</h2>
             <p>Wpisz kod pokoju od gospodarza i kliknij <strong>Dołącz do gry</strong>.</p>
             <label for="joinCodeInput">Kod pokoju</label>
-            <input type="text" id="joinCodeInput" class="code-input" maxlength="8" placeholder="NP. A4K92X" />
+            <input type="text" id="joinCodeInput" class="code-input" maxlength="10" placeholder="NP. A4K92X" />
           </div>
           <button class="btn-success" id="btnJoinGame">Dołącz do gry</button>
         </div>
@@ -400,7 +406,7 @@
       </div>
     </section>
 
-    <!-- EKRAN 4: AKTYWNA GRA (WSPÓLNA DLA OFFLINE AI, LOKALNEJ I ONLINE) -->
+    <!-- EKRAN 4: AKTYWNA GRA -->
     <section class="screen" id="screen-game">
       <h1 id="gameTitle">Gra rozpoczęta!</h1>
       <p class="subtitle" id="gameSubtitle">
@@ -422,45 +428,116 @@
   </div>
 
   <script>
-    class RoomTransport {
-      constructor(roomCode, onEvent) {
-        this.roomCode = roomCode;
-        this.onEvent = onEvent;
-        this.channel = ("BroadcastChannel" in window)
-          ? new BroadcastChannel("eurogra_room_" + roomCode)
-          : null;
+    const PEER_PREFIX = "EUROGRA3D_RM_";
 
-        if (this.channel) {
-          this.channel.onmessage = (ev) => {
-            if (ev && ev.data) this.onEvent(ev.data);
-          };
-        }
+    class P2PRoomClient {
+      constructor({ onOpen, onMessage, onPeerDisconnected, onError }) {
+        this.onOpen = onOpen;
+        this.onMessage = onMessage;
+        this.onPeerDisconnected = onPeerDisconnected;
+        this.onError = onError;
+        this.peer = null;
+        this.conn = null;
+        this.destroyed = false;
+      }
+
+      hostRoom(roomCode, onRoomReady) {
+        this.destroy();
+        this.destroyed = false;
+        const peerId = PEER_PREFIX + roomCode;
+        this.peer = new Peer(peerId, { debug: 0 });
+
+        this.peer.on("open", () => {
+          if (this.destroyed) return;
+          if (typeof onRoomReady === "function") onRoomReady();
+          if (typeof this.onOpen === "function") this.onOpen();
+        });
+
+        this.peer.on("connection", (incomingConn) => {
+          if (this.destroyed) return;
+          this.conn = incomingConn;
+          this._bindConn(incomingConn);
+        });
+
+        this.peer.on("error", (err) => {
+          if (this.destroyed) return;
+          if (typeof this.onError === "function") this.onError(err);
+        });
+      }
+
+      joinRoom(roomCode, onConnected) {
+        this.destroy();
+        this.destroyed = false;
+        this.peer = new Peer(undefined, { debug: 0 });
+
+        this.peer.on("open", () => {
+          if (this.destroyed) return;
+          const targetId = PEER_PREFIX + roomCode;
+          const conn = this.peer.connect(targetId, { reliable: true });
+          this.conn = conn;
+          this._bindConn(conn, onConnected);
+        });
+
+        this.peer.on("error", (err) => {
+          if (this.destroyed) return;
+          if (typeof this.onError === "function") this.onError(err);
+        });
+      }
+
+      _bindConn(conn, onConnected) {
+        conn.on("open", () => {
+          if (this.destroyed) return;
+          if (typeof onConnected === "function") onConnected();
+          if (typeof this.onOpen === "function") this.onOpen();
+        });
+
+        conn.on("data", (data) => {
+          if (this.destroyed || !data) return;
+          if (typeof this.onMessage === "function") this.onMessage(data);
+        });
+
+        conn.on("close", () => {
+          if (this.destroyed) return;
+          if (typeof this.onPeerDisconnected === "function") this.onPeerDisconnected();
+        });
+
+        conn.on("error", (err) => {
+          if (this.destroyed) return;
+          if (typeof this.onError === "function") this.onError(err);
+        });
       }
 
       send(payload) {
-        if (this.channel) {
-          this.channel.postMessage(payload);
+        if (this.conn && this.conn.open) {
+          this.conn.send(payload);
+          return true;
         }
+        return false;
       }
 
-      close() {
-        if (this.channel) {
-          this.channel.close();
-          this.channel = null;
-        }
+      destroy() {
+        this.destroyed = true;
+        try {
+          if (this.conn) this.conn.close();
+        } catch {}
+        try {
+          if (this.peer) this.peer.destroy();
+        } catch {}
+        this.conn = null;
+        this.peer = null;
       }
     }
 
     const state = {
-      mode: "menu",        // "menu" | "offline_ai" | "local" | "online"
-      role: null,          // "host" | "guest" | null
+      mode: "menu",
+      role: null,
       roomCode: null,
       myId: "p_" + Math.random().toString(36).slice(2, 8),
       myName: "Gracz",
       players: [],
       started: false,
       turnIndex: 0,
-      transport: null,
+      p2p: null,
       joinTimer: null
     };
 
@@ -493,8 +570,6 @@
       waitingStatus: document.getElementById("waitingStatus"),
       btnCopyCode: document.getElementById("btnCopyCode"),
       btnLeaveRoom: document.getElementById("btnLeaveRoom"),
-      gameTitle: document.getElementById("gameTitle"),
-      gameSubtitle: document.getElementById("gameSubtitle"),
       gameModeLabel: document.getElementById("gameModeLabel"),
       currentTurnPlayer: document.getElementById("currentTurnPlayer"),
       gamePlayersSummary: document.getElementById("gamePlayersSummary"),
@@ -556,9 +631,6 @@
       setBadge("ok", label + " · Gra trwa");
       renderGameTurn();
       showScreen("game");
-
-      // Miejsce na podpięcie silnika planszy 3D:
-      // if (typeof window.startEuroGra3D === "function") window.startEuroGra3D(state);
     }
 
     function renderGameTurn() {
@@ -569,7 +641,7 @@
         "Gracze: " + state.players.map((p) => `${p.name} [${p.kind}]`).join(" · ");
     }
 
-    function renderWaitingRoom() {
+    function renderWaitingRoom(customStatusText) {
       els.waitingRoomCode.textContent = state.roomCode;
       els.playersList.innerHTML = "";
 
@@ -593,12 +665,12 @@
 
       if (state.role === "host") {
         els.waitingTitle.textContent = "Pokój utworzony — oczekiwanie na graczy";
-        els.waitingSubtitle.textContent = "Gra uruchomi się automatycznie, gdy drugi gracz wpisze kod i kliknie „Dołącz do gry”.";
-        els.waitingStatus.textContent = "⏳ Oczekiwanie na dołączenie drugiego gracza...";
+        els.waitingSubtitle.textContent = "Gra uruchomi się automatycznie, gdy drugi gracz na innym urządzeniu wpisze kod i kliknie „Dołącz do gry”.";
+        els.waitingStatus.textContent = customStatusText || "⏳ Oczekiwanie na dołączenie drugiego gracza...";
       } else {
         els.waitingTitle.textContent = "Łączenie z pokojem...";
-        els.waitingSubtitle.textContent = "Trwa potwierdzanie pokoju u gospodarza.";
-        els.waitingStatus.textContent = "🔄 Wysyłanie zgłoszenia dołączenia...";
+        els.waitingSubtitle.textContent = "Nawiązywanie połączenia z pokojem gospodarza.";
+        els.waitingStatus.textContent = customStatusText || "🔄 Szukanie pokoju i wysyłanie zgłoszenia...";
       }
     }
 
@@ -616,17 +688,18 @@
           });
         }
 
-        state.transport.send({
+        const payload = {
           type: "ROOM_SYNC",
           state: {
             players: state.players,
             turnIndex: 0,
             started: true
           }
-        });
+        };
 
-        renderWaitingRoom();
-        setTimeout(() => startMatch(), 250);
+        state.p2p.send(payload);
+        renderWaitingRoom("✅ Gracz dołączył! Uruchamianie gry...");
+        setTimeout(() => startMatch(), 300);
       }
 
       if (state.role === "guest" && msg.type === "ROOM_SYNC") {
@@ -646,10 +719,12 @@
 
     function resetToMainMenu() {
       clearTimeout(state.joinTimer);
-      if (state.transport) {
-        state.transport.close();
-        state.transport = null;
+      if (state.p2p) {
+        state.p2p.destroy();
+        state.p2p = null;
       }
+      els.btnCreateRoom.disabled = false;
+      els.btnJoinGame.disabled = false;
       state.mode = "menu";
       state.role = null;
       state.roomCode = null;
@@ -662,7 +737,7 @@
       showScreen("main");
     }
 
-    // 1. Start gry Offline z AI
+    // 1. Offline z AI
     els.btnStartOfflineAi.addEventListener("click", () => {
       hideError(els.mainStatus);
       const nick = (els.nicknameInput.value || "").trim() || "Gracz";
@@ -687,7 +762,7 @@
       startMatch();
     });
 
-    // 2. Start gry Lokalnej na 1 urządzeniu
+    // 2. Gra Lokalna na 1 urządzeniu
     els.btnStartLocal.addEventListener("click", () => {
       hideError(els.mainStatus);
       const nick = (els.nicknameInput.value || "").trim() || "Gracz 1";
@@ -720,7 +795,7 @@
 
     els.btnBackFromOnlineMenu.addEventListener("click", resetToMainMenu);
 
-    // 4. Gospodarz tworzy pokój -> ekran oczekiwania na graczy
+    // 4. Gospodarz tworzy pokój
     els.btnCreateRoom.addEventListener("click", () => {
       hideError(els.onlineMenuStatus);
       const nick = (els.nicknameInput.value || "").trim() || "Gospodarz";
@@ -733,11 +808,36 @@
       state.started = false;
       state.turnIndex = 0;
       state.players = [{ id: state.myId, name: nick, role: "host", kind: "Gospodarz" }];
-      state.transport = new RoomTransport(code, handleRoomEvent);
 
-      setBadge("", "Pokój " + code + " · Oczekiwanie");
-      renderWaitingRoom();
+      els.btnCreateRoom.disabled = true;
+      setBadge("", "Rejestrowanie pokoju " + code + "...");
+      renderWaitingRoom("⏳ Rejestrowanie pokoju w sieci...");
       showScreen("waiting");
+
+      state.p2p = new P2PRoomClient({
+        onMessage: handleRoomEvent,
+        onPeerDisconnected: () => {
+          if (!state.started && state.role === "host") {
+            state.players = state.players.filter((p) => p.role === "host");
+            renderWaitingRoom("⚠️ Gracz rozłączył się przed startem. Czekam na innego gracza...");
+          }
+        },
+        onError: (err) => {
+          if (state.started) return;
+          els.btnCreateRoom.disabled = false;
+          showScreen("onlineMenu");
+          showError(
+            els.onlineMenuStatus,
+            "Nie udało się utworzyć pokoju (" + (err && err.type ? err.type : "błąd sieci") + "). Spróbuj ponownie."
+          );
+        }
+      });
+
+      state.p2p.hostRoom(code, () => {
+        els.btnCreateRoom.disabled = false;
+        setBadge("", "Pokój " + code + " · Oczekiwanie");
+        renderWaitingRoom("⏳ Pokój aktywny. Podaj kod drugiemu graczowi...");
+      });
     });
 
     // 5. Gość wpisuje kod i klika "Dołącz do gry"
@@ -751,7 +851,10 @@
         return;
       }
 
-      if (state.transport) state.transport.close();
+      if (typeof Peer === "undefined") {
+        showError(els.onlineMenuStatus, "Brak połączenia z biblioteką sieciową (sprawdź dostęp do internetu).");
+        return;
+      }
 
       state.mode = "online";
       state.role = "guest";
@@ -760,23 +863,50 @@
       state.started = false;
       state.turnIndex = 0;
       state.players = [{ id: state.myId, name: nick, role: "guest", kind: "Gość" }];
-      state.transport = new RoomTransport(code, handleRoomEvent);
 
+      els.btnJoinGame.disabled = true;
       setBadge("", "Łączenie z " + code + "...");
-      renderWaitingRoom();
+      renderWaitingRoom("🔄 Łączenie z pokojem " + code + "...");
       showScreen("waiting");
 
-      state.transport.send({
-        type: "JOIN_REQUEST",
-        player: { id: state.myId, name: nick }
+      state.p2p = new P2PRoomClient({
+        onMessage: handleRoomEvent,
+        onError: (err) => {
+          if (state.started) return;
+          clearTimeout(state.joinTimer);
+          els.btnJoinGame.disabled = false;
+          showScreen("onlineMenu");
+          const errType = err && err.type ? err.type : "";
+          if (errType === "peer-unavailable") {
+            showError(els.onlineMenuStatus, "Nie znaleziono pokoju o kodzie " + code + ". Sprawdź kod i czy gospodarz utworzył pokój.");
+          } else {
+            showError(els.onlineMenuStatus, "Nie udało się połączyć z pokojem " + code + " (" + (errType || "błąd połączenia") + ").");
+          }
+        }
+      });
+
+      state.p2p.joinRoom(code, () => {
+        state.p2p.send({
+          type: "JOIN_REQUEST",
+          player: { id: state.myId, name: nick }
+        });
+        renderWaitingRoom("✅ Połączono z pokojem. Oczekiwanie na start gry...");
       });
 
       state.joinTimer = setTimeout(() => {
         if (!state.started) {
+          if (state.p2p) {
+            state.p2p.destroy();
+            state.p2p = null;
+          }
+          els.btnJoinGame.disabled = false;
           showScreen("onlineMenu");
-          showError(els.onlineMenuStatus, "Nie znaleziono aktywnego pokoju o kodzie " + code + ".");
+          showError(
+            els.onlineMenuStatus,
+            "Nie znaleziono pokoju o kodzie " + code + " (upłynął limit czasu połączenia)."
+          );
         }
-      }, 2500);
+      }, 9000);
     });
 
     els.btnCopyCode.addEventListener("click", async () => {
@@ -793,8 +923,8 @@
       if (!state.players.length) return;
       state.turnIndex = (state.turnIndex + 1) % state.players.length;
       renderGameTurn();
-      if (state.mode === "online" && state.transport) {
-        state.transport.send({
+      if (state.mode === "online" && state.p2p) {
+        state.p2p.send({
           type: "TURN_CHANGED",
           turnIndex: state.turnIndex
         });
