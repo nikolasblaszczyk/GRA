@@ -916,6 +916,35 @@ select {
   transform: translate3d(0, 0, 0);
   will-change: transform;
 }
+
+.pawn-status-bubble {
+  position: absolute;
+  left: 0;
+  bottom: 24px;
+  transform: translate(-50%, -100%);
+  padding: 4px 9px;
+  border: 1px solid rgba(255,255,255,.82);
+  border-radius: 999px;
+  background: rgba(18, 29, 27, .94);
+  color: #fff;
+  font: 800 10px/1.2 system-ui, sans-serif;
+  letter-spacing: .45px;
+  white-space: nowrap;
+  box-shadow: 0 3px 12px rgba(0,0,0,.42);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .16s ease, transform .16s ease;
+  pointer-events: none;
+  z-index: 20;
+}
+.pawn-status-bubble.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -100%) translateY(-3px);
+}
+.pawn-status-bubble.thinking { background: rgba(48, 69, 91, .96); }
+.pawn-status-bubble.bought { background: rgba(31, 112, 67, .97); }
+.pawn-status-bubble.passed { background: rgba(91, 76, 52, .97); }
 .pawn-board-canvas {
   --ps: clamp(28px, 4.3vmin, 42px);
   width: var(--ps);
@@ -3698,6 +3727,7 @@ function initPawnEntities() {
       <div class="pawn-hopper" id="pawnHopper${idx}">
         ${createTrue3DPawnHTML(p.pawn, p.color, 'pawn-board-canvas')}
       </div>
+      <div class="pawn-status-bubble" id="pawnStatus${idx}" aria-live="polite"></div>
     `;
     layer.appendChild(mover);
 
@@ -3708,6 +3738,8 @@ function initPawnEntities() {
       hopper: $('pawnHopper' + idx),
       shadow: $('pawnShadow' + idx),
       ring: $('pawnRing' + idx),
+      status: $('pawnStatus' + idx),
+      statusTimer: null,
       xPct: slot.x,
       yPct: slot.y,
       jumping: false,
@@ -4448,6 +4480,28 @@ function serializeGameState() {
   };
 }
 
+function setPawnStatus(playerIndex, message, kind = 'thinking', duration = 0) {
+  const visual = pawnVisuals[playerIndex];
+  if (!visual?.status) return;
+  if (visual.statusTimer) {
+    clearTimeout(visual.statusTimer);
+    visual.statusTimer = null;
+  }
+  visual.status.textContent = message || '';
+  visual.status.className = 'pawn-status-bubble' + (message ? ` visible ${kind}` : '');
+  if (message && duration > 0) {
+    visual.statusTimer = setTimeout(() => {
+      visual.status.className = 'pawn-status-bubble';
+      visual.status.textContent = '';
+      visual.statusTimer = null;
+    }, duration);
+  }
+}
+
+function clearPawnStatuses() {
+  pawnVisuals.forEach((visual, idx) => setPawnStatus(idx, '', 'thinking', 0));
+}
+
 function applyRemoteSnapshot(snap) {
   if (!snap || !Array.isArray(snap.players) || !snap.players.length) return;
   const myId = OnlineSync.getClientId();
@@ -4473,6 +4527,9 @@ function applyRemoteSnapshot(snap) {
   }
 
   initPawnEntities();
+  if (waiting !== null && players[turn] && !players[turn].isAI) {
+    setPawnStatus(turn, 'MYŚLI…', 'thinking');
+  }
   buildPlayersHud();
   render();
   cameraFollow();
@@ -4590,7 +4647,9 @@ function handleOnlineMessage(msg) {
     }
   } else if (msg.type === 'remote_buy') {
     if (msg.payload?.snapshot) {
+      const buyerIndex = typeof msg.payload.snapshot.turn === 'number' ? msg.payload.snapshot.turn : turn;
       applyRemoteSnapshot(msg.payload.snapshot);
+      setPawnStatus(buyerIndex, 'KUPIŁ!', 'bought', 2600);
       if (typeof msg.payload.tileIndex === 'number') {
         triggerPurchaseBoardAnimation(msg.payload.tileIndex);
       }
@@ -5088,6 +5147,7 @@ function buyCurrentWaitingTile() {
   }
   say('Kupiono ' + t[0] + ' za ' + t[2] + ' €.');
   log(p.name + ' kupuje ' + t[0] + '.');
+  if (OnlineSync.isEnabled()) setPawnStatus(turn, 'KUPIŁ!', 'bought', 2600);
   if (OnlineSync.isEnabled()) OnlineSync.send('remote_buy', { tileIndex: boughtIdx, snapshot: serializeGameState() });
   render();
   triggerPurchaseBoardAnimation(boughtIdx);
@@ -5122,6 +5182,7 @@ function nextTurn() {
   turn = (turn + 1) % players.length;
   rolled = false;
   waiting = null;
+  clearPawnStatuses();
 
   const p = players[turn];
   $('buy').classList.add('hidden');
@@ -5221,6 +5282,9 @@ function finishLandingPhase() {
   const p = players[turn];
   if (!p) return;
 
+  if (waiting !== null && OnlineSync.isEnabled() && !p.isAI) {
+    setPawnStatus(turn, 'NIE KUPIŁ', 'passed', 1900);
+  }
   const hasExtraDouble = !!p._pendingDouble && p.pos !== 10;
 
   if (p.isAI) {
@@ -5295,6 +5359,7 @@ function land() {
     if (owner === undefined) {
       if (p.cash >= t[2]) {
         waiting = p.pos;
+        if (OnlineSync.isEnabled() && !p.isAI) setPawnStatus(turn, 'MYŚLI…', 'thinking');
         if (!p.isAI && isLocalHumanTurn()) {
           $('buy').classList.remove('hidden');
           say('Pole ' + t[0] + ' jest wolne — koszt zakupu: ' + t[2] + ' €.');
