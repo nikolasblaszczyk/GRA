@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EuroGra 3D — Tryb Online (Pokój i Poczekalnia)</title>
+  <title>EuroGra 3D — Menu Główne, Offline (AI) i Online</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -39,8 +39,8 @@
 
     .app-shell {
       width: 100%;
-      max-width: 820px;
-      background: rgba(19, 27, 51, 0.92);
+      max-width: 860px;
+      background: rgba(19, 27, 51, 0.94);
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 28px;
@@ -122,10 +122,13 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
 
     .card h2 {
-      font-size: 1.1rem;
+      font-size: 1.12rem;
       margin-bottom: 8px;
     }
 
@@ -143,22 +146,21 @@
       margin-bottom: 6px;
     }
 
-    input[type="text"] {
+    input[type="text"],
+    select {
       width: 100%;
       padding: 12px 14px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #0d1326;
       color: var(--text);
-      font-size: 1rem;
-      letter-spacing: 1px;
-      text-transform: uppercase;
+      font-size: 0.98rem;
       margin-bottom: 14px;
     }
 
-    input[type="text"].name-input {
-      text-transform: none;
-      letter-spacing: normal;
+    input[type="text"].code-input {
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
     }
 
     button {
@@ -166,7 +168,7 @@
       padding: 12px 16px;
       border: none;
       border-radius: 10px;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       font-weight: 700;
       cursor: pointer;
       transition: transform 0.08s ease, background 0.15s ease;
@@ -266,62 +268,115 @@
 
     .actions-row button {
       flex: 1;
-      min-width: 160px;
-    }
-
-    .small-note {
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-top: 12px;
-      line-height: 1.4;
+      min-width: 150px;
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
     <div class="top-bar">
-      <div class="brand">🎲 EuroGra 3D — Online</div>
+      <div class="brand">🎲 EuroGra 3D</div>
       <div class="badge" id="connBadge">
         <span class="dot" id="connDot"></span>
-        <span id="connText">Tryb: Lobby</span>
+        <span id="connText">Menu główne</span>
       </div>
     </div>
 
-    <!-- EKRAN 1: WEJŚCIE ONLINE (BEZ ZAKŁADEK GRACZ / AI) -->
-    <section class="screen active" id="screen-menu">
-      <h1>Gra Online na 2 Urządzeniach</h1>
+    <!-- EKRAN 1: GŁÓWNY WYBÓR TRYBU (OFFLINE AI / LOKALNIE / ONLINE) -->
+    <section class="screen active" id="screen-main">
+      <h1>Wybierz tryb gry</h1>
       <p class="subtitle">
-        Gospodarz tworzy pokój i czeka na drugiego gracza. Gość wpisuje kod pokoju, klika <strong>Dołącz do gry</strong> i po połączeniu gra startuje.
+        Możesz zagrać offline z AI, lokalnie na jednym urządzeniu albo utworzyć/dołączyć do pokoju online.
       </p>
 
       <div style="margin-bottom: 18px;">
         <label for="nicknameInput">Twój nick</label>
-        <input type="text" id="nicknameInput" class="name-input" maxlength="20" placeholder="np. Gracz 1" value="Gracz" />
+        <input type="text" id="nicknameInput" maxlength="20" placeholder="np. Gracz 1" value="Gracz" />
       </div>
 
       <div class="grid-2">
         <div class="card">
-          <h2>🏠 Utwórz pokój (Gospodarz)</h2>
-          <p>Tworzysz pokój z kodem i przechodzisz do ekranu oczekiwania na drugiego gracza.</p>
+          <div>
+            <h2>🤖 Gra Offline z AI</h2>
+            <p>Graj lokalnie przeciwko komputerowi (AI) bez połączenia sieciowego.</p>
+            <label for="aiCountSelect">Liczba przeciwników AI</label>
+            <select id="aiCountSelect">
+              <option value="1" selected>1 przeciwnik AI (1 vs AI)</option>
+              <option value="2">2 przeciwników AI</option>
+              <option value="3">3 przeciwników AI</option>
+            </select>
+            <label for="aiDifficultySelect">Poziom AI</label>
+            <select id="aiDifficultySelect">
+              <option value="easy">Łatwy</option>
+              <option value="normal" selected>Normalny</option>
+              <option value="hard">Trudny</option>
+            </select>
+          </div>
+          <button class="btn-primary" id="btnStartOfflineAi">Graj z AI (Offline)</button>
+        </div>
+
+        <div class="card">
+          <div>
+            <h2>👥 Gra Lokalna (1 urządzenie)</h2>
+            <p>Szybka partia na jednym ekranie z innym graczem lub mieszanką graczy i AI.</p>
+            <label for="localModeSelect">Skład stołu</label>
+            <select id="localModeSelect">
+              <option value="2p" selected>2 graczy na jednym urządzeniu</option>
+              <option value="1p1ai">1 gracz + 1 AI</option>
+            </select>
+          </div>
+          <button class="btn-secondary" id="btnStartLocal">Start gry lokalnej</button>
+        </div>
+
+        <div class="card" style="grid-column: 1 / -1;">
+          <div>
+            <h2>🌐 Gra Online (2 urządzenia)</h2>
+            <p>
+              Wejdź do lobby online: gospodarz tworzy pokój i czeka w poczekalni, a gość wpisuje kod i klika <strong>Dołącz do gry</strong>.
+            </p>
+          </div>
+          <button class="btn-success" id="btnOpenOnlineLobby">Przejdź do Trybu Online</button>
+        </div>
+      </div>
+
+      <div class="status-msg" id="mainStatus" style="display:none;"></div>
+    </section>
+
+    <!-- EKRAN 2: LOBBY ONLINE (BEZ ZAKŁADEK GRACZ / AI) -->
+    <section class="screen" id="screen-online-menu">
+      <h1>Tryb Online</h1>
+      <p class="subtitle">
+        Utwórz pokój jako gospodarz albo wpisz kod pokoju i kliknij <strong>Dołącz do gry</strong>.
+      </p>
+
+      <div class="grid-2">
+        <div class="card">
+          <div>
+            <h2>🏠 Utwórz pokój (Gospodarz)</h2>
+            <p>Generuje kod pokoju i otwiera ekran oczekiwania na drugiego gracza.</p>
+          </div>
           <button class="btn-primary" id="btnCreateRoom">Utwórz pokój</button>
         </div>
 
         <div class="card">
-          <h2>🎟️ Dołącz do pokoju (Gość)</h2>
-          <p>Wpisz kod pokoju od gospodarza i kliknij <strong>Dołącz do gry</strong>.</p>
-          <label for="joinCodeInput">Kod pokoju</label>
-          <input type="text" id="joinCodeInput" maxlength="8" placeholder="NP. A4K92X" />
+          <div>
+            <h2>🎟️ Dołącz do pokoju (Gość)</h2>
+            <p>Wpisz kod pokoju od gospodarza i kliknij <strong>Dołącz do gry</strong>.</p>
+            <label for="joinCodeInput">Kod pokoju</label>
+            <input type="text" id="joinCodeInput" class="code-input" maxlength="8" placeholder="NP. A4K92X" />
+          </div>
           <button class="btn-success" id="btnJoinGame">Dołącz do gry</button>
         </div>
       </div>
 
-      <div class="status-msg" id="menuStatus" style="display:none;"></div>
-      <p class="small-note">
-        Uwaga: Ten szablon używa <strong>BroadcastChannel</strong> (działa od razu w kartach tej samej przeglądarki) oraz ma czytelne miejsce <code>OnlineTransport</code> pod podpięcie WebSocket / Firebase / Supabase, aby działało między dwoma różnymi telefonami lub komputerami.
-      </p>
+      <div class="actions-row">
+        <button class="btn-secondary" id="btnBackFromOnlineMenu">← Wróć do menu głównego</button>
+      </div>
+
+      <div class="status-msg" id="onlineMenuStatus" style="display:none;"></div>
     </section>
 
-    <!-- EKRAN 2: OCZEKIWANIE NA GRACZY (PO UTWORZENIU POKOJU) -->
+    <!-- EKRAN 3: OCZEKIWANIE NA GRACZY -->
     <section class="screen" id="screen-waiting">
       <h1 id="waitingTitle">Oczekiwanie na graczy...</h1>
       <p class="subtitle" id="waitingSubtitle">
@@ -345,34 +400,28 @@
       </div>
     </section>
 
-    <!-- EKRAN 3: AKTYWNA GRA (STARTUJE PO DOŁĄCZENIU GRACZA) -->
+    <!-- EKRAN 4: AKTYWNA GRA (WSPÓLNA DLA OFFLINE AI, LOKALNEJ I ONLINE) -->
     <section class="screen" id="screen-game">
-      <h1>Gra rozpoczęta!</h1>
-      <p class="subtitle">
-        Pokój: <strong id="gameRoomCode">------</strong> · Tura gracza: <strong id="currentTurnPlayer">-</strong>
+      <h1 id="gameTitle">Gra rozpoczęta!</h1>
+      <p class="subtitle" id="gameSubtitle">
+        Tryb: <strong id="gameModeLabel">-</strong> · Tura: <strong id="currentTurnPlayer">-</strong>
       </p>
 
       <div class="game-board-mock">
         <p style="margin-bottom:12px;">
-          Tutaj podpinasz swoją planszę 3D, pionki i logikę rozgrywki (np. <code>startOnlineMatch(roomState)</code>).
+          Miejsce na podpięcie właściwej planszy 3D i silnika gry (np. <code>startEuroGra3D(sessionState)</code>).
         </p>
         <div id="gamePlayersSummary" style="color:var(--muted); font-size:0.95rem;"></div>
 
         <div class="actions-row">
-          <button class="btn-primary" id="btnEndTurn">Zakończ turę (test)</button>
-          <button class="btn-secondary" id="btnExitGame">Wyjdź do lobby</button>
+          <button class="btn-primary" id="btnEndTurn">Zakończ turę</button>
+          <button class="btn-secondary" id="btnExitGame">Wyjdź do menu głównego</button>
         </div>
       </div>
     </section>
   </div>
 
   <script>
-    /**
-     * Warstwa transportu pokoju.
-     * Domyślnie używa BroadcastChannel dla natychmiastowego testu w przeglądarce.
-     * Możesz podmienić metody send / onMessage na WebSocket, Firebase lub Supabase,
-     * aby synchronizować pokoje między dwoma różnymi urządzeniami.
-     */
     class RoomTransport {
       constructor(roomCode, onEvent) {
         this.roomCode = roomCode;
@@ -403,11 +452,12 @@
     }
 
     const state = {
-      role: null,          // "host" | "guest"
+      mode: "menu",        // "menu" | "offline_ai" | "local" | "online"
+      role: null,          // "host" | "guest" | null
       roomCode: null,
       myId: "p_" + Math.random().toString(36).slice(2, 8),
       myName: "Gracz",
-      players: [],       // [{ id, name, role }]
+      players: [],
       started: false,
       turnIndex: 0,
       transport: null,
@@ -418,15 +468,24 @@
       connDot: document.getElementById("connDot"),
       connText: document.getElementById("connText"),
       screens: {
-        menu: document.getElementById("screen-menu"),
+        main: document.getElementById("screen-main"),
+        onlineMenu: document.getElementById("screen-online-menu"),
         waiting: document.getElementById("screen-waiting"),
         game: document.getElementById("screen-game")
       },
       nicknameInput: document.getElementById("nicknameInput"),
-      joinCodeInput: document.getElementById("joinCodeInput"),
+      aiCountSelect: document.getElementById("aiCountSelect"),
+      aiDifficultySelect: document.getElementById("aiDifficultySelect"),
+      btnStartOfflineAi: document.getElementById("btnStartOfflineAi"),
+      localModeSelect: document.getElementById("localModeSelect"),
+      btnStartLocal: document.getElementById("btnStartLocal"),
+      btnOpenOnlineLobby: document.getElementById("btnOpenOnlineLobby"),
+      mainStatus: document.getElementById("mainStatus"),
       btnCreateRoom: document.getElementById("btnCreateRoom"),
+      joinCodeInput: document.getElementById("joinCodeInput"),
       btnJoinGame: document.getElementById("btnJoinGame"),
-      menuStatus: document.getElementById("menuStatus"),
+      btnBackFromOnlineMenu: document.getElementById("btnBackFromOnlineMenu"),
+      onlineMenuStatus: document.getElementById("onlineMenuStatus"),
       waitingTitle: document.getElementById("waitingTitle"),
       waitingSubtitle: document.getElementById("waitingSubtitle"),
       waitingRoomCode: document.getElementById("waitingRoomCode"),
@@ -434,27 +493,34 @@
       waitingStatus: document.getElementById("waitingStatus"),
       btnCopyCode: document.getElementById("btnCopyCode"),
       btnLeaveRoom: document.getElementById("btnLeaveRoom"),
-      gameRoomCode: document.getElementById("gameRoomCode"),
+      gameTitle: document.getElementById("gameTitle"),
+      gameSubtitle: document.getElementById("gameSubtitle"),
+      gameModeLabel: document.getElementById("gameModeLabel"),
       currentTurnPlayer: document.getElementById("currentTurnPlayer"),
       gamePlayersSummary: document.getElementById("gamePlayersSummary"),
       btnEndTurn: document.getElementById("btnEndTurn"),
       btnExitGame: document.getElementById("btnExitGame")
     };
 
-    function showScreen(name) {
+    function showScreen(key) {
       Object.values(els.screens).forEach((s) => s.classList.remove("active"));
-      els.screens[name].classList.add("active");
+      els.screens[key].classList.add("active");
     }
 
-    function setBadge(statusType, text) {
-      els.connDot.className = "dot" + (statusType ? " " + statusType : "");
+    function setBadge(type, text) {
+      els.connDot.className = "dot" + (type ? " " + type : "");
       els.connText.textContent = text;
     }
 
-    function showMenuError(msg) {
-      els.menuStatus.textContent = msg;
-      els.menuStatus.className = "status-msg err";
-      els.menuStatus.style.display = "block";
+    function showError(targetEl, msg) {
+      targetEl.textContent = msg;
+      targetEl.className = "status-msg err";
+      targetEl.style.display = "block";
+    }
+
+    function hideError(targetEl) {
+      targetEl.style.display = "none";
+      targetEl.textContent = "";
     }
 
     function generateRoomCode() {
@@ -464,6 +530,43 @@
         code += chars[Math.floor(Math.random() * chars.length)];
       }
       return code;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function startMatch() {
+      if (state.started) return;
+      state.started = true;
+      clearTimeout(state.joinTimer);
+
+      const modeTextMap = {
+        offline_ai: "Offline z AI",
+        local: "Lokalna (1 urządzenie)",
+        online: "Online (Pokój " + (state.roomCode || "") + ")"
+      };
+
+      const label = modeTextMap[state.mode] || "Gra";
+      els.gameModeLabel.textContent = label;
+      setBadge("ok", label + " · Gra trwa");
+      renderGameTurn();
+      showScreen("game");
+
+      // Miejsce na podpięcie silnika planszy 3D:
+      // if (typeof window.startEuroGra3D === "function") window.startEuroGra3D(state);
+    }
+
+    function renderGameTurn() {
+      if (!state.players.length) return;
+      const active = state.players[state.turnIndex % state.players.length];
+      els.currentTurnPlayer.textContent = active ? active.name : "Gracz";
+      els.gamePlayersSummary.textContent =
+        "Gracze: " + state.players.map((p) => `${p.name} [${p.kind}]`).join(" · ");
     }
 
     function renderWaitingRoom() {
@@ -499,53 +602,33 @@
       }
     }
 
-    function startMatch() {
-      if (state.started) return;
-      state.started = true;
-      clearTimeout(state.joinTimer);
-
-      setBadge("ok", "Pokój " + state.roomCode + " · Gra trwa");
-      els.gameRoomCode.textContent = state.roomCode;
-      renderGameTurn();
-      showScreen("game");
-
-      // Miejsce na podpięcie właściwej funkcji startu gry 3D:
-      // if (typeof window.startEuroGra3D === "function") window.startEuroGra3D(state);
-    }
-
-    function renderGameTurn() {
-      const activePlayer = state.players[state.turnIndex % state.players.length];
-      els.currentTurnPlayer.textContent = activePlayer ? activePlayer.name : "Gracz 1";
-      els.gamePlayersSummary.textContent =
-        "Gracze w meczu: " + state.players.map((p) => `${p.name} (${p.role === "host" ? "Gospodarz" : "Gość"})`).join(" vs ");
-    }
-
     function handleRoomEvent(msg) {
-      if (!msg || !msg.type) return;
+      if (!msg || !msg.type || state.mode !== "online") return;
 
-      // Gospodarz odbiera prośbę o dołączenie od gościa
       if (state.role === "host" && msg.type === "JOIN_REQUEST") {
         const alreadyIn = state.players.some((p) => p.id === msg.player.id);
         if (!alreadyIn && state.players.length < 2) {
-          state.players.push({ ...msg.player, role: "guest" });
+          state.players.push({
+            id: msg.player.id,
+            name: msg.player.name,
+            role: "guest",
+            kind: "Gracz Online"
+          });
         }
-
-        const fullState = {
-          players: state.players,
-          turnIndex: 0,
-          started: true
-        };
 
         state.transport.send({
           type: "ROOM_SYNC",
-          state: fullState
+          state: {
+            players: state.players,
+            turnIndex: 0,
+            started: true
+          }
         });
 
         renderWaitingRoom();
         setTimeout(() => startMatch(), 250);
       }
 
-      // Gość odbiera synchronizację pokoju i startuje grę
       if (state.role === "guest" && msg.type === "ROOM_SYNC") {
         clearTimeout(state.joinTimer);
         state.players = msg.state.players || [];
@@ -555,47 +638,101 @@
         }
       }
 
-      // Synchronizacja zmiany tury podczas gry
       if (msg.type === "TURN_CHANGED" && typeof msg.turnIndex === "number") {
         state.turnIndex = msg.turnIndex;
         renderGameTurn();
       }
     }
 
-    function resetToMenu() {
+    function resetToMainMenu() {
       clearTimeout(state.joinTimer);
       if (state.transport) {
         state.transport.close();
         state.transport = null;
       }
+      state.mode = "menu";
       state.role = null;
       state.roomCode = null;
       state.players = [];
       state.started = false;
       state.turnIndex = 0;
-      setBadge("", "Tryb: Lobby");
-      showScreen("menu");
+      hideError(els.mainStatus);
+      hideError(els.onlineMenuStatus);
+      setBadge("", "Menu główne");
+      showScreen("main");
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
+    // 1. Start gry Offline z AI
+    els.btnStartOfflineAi.addEventListener("click", () => {
+      hideError(els.mainStatus);
+      const nick = (els.nicknameInput.value || "").trim() || "Gracz";
+      const aiCount = Number(els.aiCountSelect.value) || 1;
+      const diff = els.aiDifficultySelect.value;
 
-    // 1. Gospodarz klika "Utwórz pokój" -> otwiera ekran oczekiwania na graczy
+      state.mode = "offline_ai";
+      state.role = null;
+      state.roomCode = null;
+      state.started = false;
+      state.turnIndex = 0;
+      state.players = [{ id: state.myId, name: nick, kind: "Człowiek (Offline)" }];
+
+      for (let i = 1; i <= aiCount; i++) {
+        state.players.push({
+          id: "ai_" + i,
+          name: `AI ${i} (${diff})`,
+          kind: "AI Offline"
+        });
+      }
+
+      startMatch();
+    });
+
+    // 2. Start gry Lokalnej na 1 urządzeniu
+    els.btnStartLocal.addEventListener("click", () => {
+      hideError(els.mainStatus);
+      const nick = (els.nicknameInput.value || "").trim() || "Gracz 1";
+      const localMode = els.localModeSelect.value;
+
+      state.mode = "local";
+      state.role = null;
+      state.roomCode = null;
+      state.started = false;
+      state.turnIndex = 0;
+      state.players = [{ id: state.myId, name: nick, kind: "Lokalny" }];
+
+      if (localMode === "1p1ai") {
+        state.players.push({ id: "ai_local_1", name: "AI Lokalny", kind: "AI" });
+      } else {
+        state.players.push({ id: "p_local_2", name: "Gracz 2", kind: "Lokalny" });
+      }
+
+      startMatch();
+    });
+
+    // 3. Wejście do trybu Online
+    els.btnOpenOnlineLobby.addEventListener("click", () => {
+      hideError(els.mainStatus);
+      hideError(els.onlineMenuStatus);
+      state.mode = "online";
+      setBadge("", "Online · Lobby");
+      showScreen("onlineMenu");
+    });
+
+    els.btnBackFromOnlineMenu.addEventListener("click", resetToMainMenu);
+
+    // 4. Gospodarz tworzy pokój -> ekran oczekiwania na graczy
     els.btnCreateRoom.addEventListener("click", () => {
-      els.menuStatus.style.display = "none";
+      hideError(els.onlineMenuStatus);
       const nick = (els.nicknameInput.value || "").trim() || "Gospodarz";
       const code = generateRoomCode();
 
+      state.mode = "online";
       state.role = "host";
       state.roomCode = code;
       state.myName = nick;
       state.started = false;
-      state.players = [{ id: state.myId, name: nick, role: "host" }];
+      state.turnIndex = 0;
+      state.players = [{ id: state.myId, name: nick, role: "host", kind: "Gospodarz" }];
       state.transport = new RoomTransport(code, handleRoomEvent);
 
       setBadge("", "Pokój " + code + " · Oczekiwanie");
@@ -603,24 +740,26 @@
       showScreen("waiting");
     });
 
-    // 2. Gość wpisuje kod i klika "Dołącz do gry" -> po połączeniu gra się zaczyna
+    // 5. Gość wpisuje kod i klika "Dołącz do gry"
     els.btnJoinGame.addEventListener("click", () => {
-      els.menuStatus.style.display = "none";
+      hideError(els.onlineMenuStatus);
       const code = (els.joinCodeInput.value || "").trim().toUpperCase();
       const nick = (els.nicknameInput.value || "").trim() || "Gość";
 
       if (!code) {
-        showMenuError("Wpisz kod pokoju, aby dołączyć do gry.");
+        showError(els.onlineMenuStatus, "Wpisz kod pokoju, aby dołączyć do gry.");
         return;
       }
 
       if (state.transport) state.transport.close();
 
+      state.mode = "online";
       state.role = "guest";
       state.roomCode = code;
       state.myName = nick;
       state.started = false;
-      state.players = [{ id: state.myId, name: nick, role: "guest" }];
+      state.turnIndex = 0;
+      state.players = [{ id: state.myId, name: nick, role: "guest", kind: "Gość" }];
       state.transport = new RoomTransport(code, handleRoomEvent);
 
       setBadge("", "Łączenie z " + code + "...");
@@ -634,8 +773,8 @@
 
       state.joinTimer = setTimeout(() => {
         if (!state.started) {
-          resetToMenu();
-          showMenuError("Nie znaleziono aktywnego pokoju o kodzie " + code + " (sprawdź kod lub upewnij się, że gospodarz utworzył pokój).");
+          showScreen("onlineMenu");
+          showError(els.onlineMenuStatus, "Nie znaleziono aktywnego pokoju o kodzie " + code + ".");
         }
       }, 2500);
     });
@@ -654,7 +793,7 @@
       if (!state.players.length) return;
       state.turnIndex = (state.turnIndex + 1) % state.players.length;
       renderGameTurn();
-      if (state.transport) {
+      if (state.mode === "online" && state.transport) {
         state.transport.send({
           type: "TURN_CHANGED",
           turnIndex: state.turnIndex
@@ -662,8 +801,8 @@
       }
     });
 
-    els.btnLeaveRoom.addEventListener("click", resetToMenu);
-    els.btnExitGame.addEventListener("click", resetToMenu);
+    els.btnLeaveRoom.addEventListener("click", resetToMainMenu);
+    els.btnExitGame.addEventListener("click", resetToMainMenu);
   </script>
 </body>
 </html>
