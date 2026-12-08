@@ -3,21 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EuroGra 3D — Online (PeerJS na 2 urządzeniach), Offline AI i Lokalnie</title>
+  <title>EuroGra 3D — Plansza 3D, Pionki, AI Offline i Online</title>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
-      --bg: #0b1020;
-      --panel: #131b33;
-      --panel-2: #1a2444;
-      --text: #eef2ff;
-      --muted: #9aa7cc;
+      --bg: #080d1a;
+      --panel: rgba(15, 23, 46, 0.92);
+      --panel-2: rgba(24, 36, 72, 0.95);
+      --text: #f1f5ff;
+      --muted: #98a8d0;
       --accent: #3b82f6;
       --accent-hover: #2563eb;
       --ok: #10b981;
       --warn: #f59e0b;
       --danger: #ef4444;
-      --border: rgba(255, 255, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.14);
       --radius: 14px;
     }
 
@@ -29,23 +30,28 @@
     }
 
     body {
-      background: radial-gradient(circle at top, #172347 0%, var(--bg) 65%);
+      background: radial-gradient(circle at top, #172752 0%, var(--bg) 70%);
       color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .overlay-shell {
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 18px;
     }
 
-    .app-shell {
+    .lobby-card {
       width: 100%;
-      max-width: 860px;
-      background: rgba(19, 27, 51, 0.94);
+      max-width: 880px;
+      background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 28px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      padding: 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
     }
 
     .top-bar {
@@ -53,16 +59,15 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding-bottom: 18px;
+      padding-bottom: 16px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 24px;
+      margin-bottom: 20px;
       flex-wrap: wrap;
     }
 
     .brand {
-      font-size: 1.35rem;
+      font-size: 1.3rem;
       font-weight: 800;
-      letter-spacing: 0.3px;
     }
 
     .badge {
@@ -87,76 +92,47 @@
     .dot.ok { background: var(--ok); }
     .dot.err { background: var(--danger); }
 
-    .screen {
-      display: none;
-    }
+    .screen { display: none; }
+    .screen.active { display: block; }
 
-    .screen.active {
-      display: block;
-      animation: fadeIn 0.2s ease;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    h1 {
-      font-size: 1.5rem;
-      margin-bottom: 8px;
-    }
-
-    p.subtitle {
-      color: var(--muted);
-      margin-bottom: 22px;
-      line-height: 1.5;
-    }
+    h1 { font-size: 1.45rem; margin-bottom: 6px; }
+    p.subtitle { color: var(--muted); margin-bottom: 18px; line-height: 1.45; }
 
     .grid-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
+      gap: 14px;
     }
 
     .card {
       background: var(--panel-2);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }
 
-    .card h2 {
-      font-size: 1.12rem;
-      margin-bottom: 8px;
-    }
-
-    .card p {
-      color: var(--muted);
-      font-size: 0.92rem;
-      margin-bottom: 16px;
-      line-height: 1.45;
-    }
+    .card h2 { font-size: 1.08rem; margin-bottom: 6px; }
+    .card p { color: var(--muted); font-size: 0.9rem; margin-bottom: 14px; line-height: 1.4; }
 
     label {
       display: block;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--muted);
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
 
-    input[type="text"],
-    select {
+    input[type="text"], select {
       width: 100%;
-      padding: 12px 14px;
+      padding: 11px 13px;
       border-radius: 10px;
       border: 1px solid var(--border);
-      background: #0d1326;
+      background: #090f20;
       color: var(--text);
-      font-size: 0.98rem;
-      margin-bottom: 14px;
+      font-size: 0.95rem;
+      margin-bottom: 12px;
     }
 
     input[type="text"].code-input {
@@ -166,273 +142,327 @@
 
     button {
       width: 100%;
-      padding: 12px 16px;
+      padding: 11px 14px;
       border: none;
       border-radius: 10px;
-      font-size: 0.96rem;
+      font-size: 0.94rem;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 0.08s ease, background 0.15s ease;
     }
 
-    button:active {
-      transform: scale(0.99);
-    }
-
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background: var(--accent-hover);
-    }
-
-    .btn-success {
-      background: var(--ok);
-      color: #052016;
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.14);
-    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-success { background: var(--ok); color: #052016; }
+    .btn-secondary { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid var(--border); }
 
     .room-code-box {
-      background: #0d1326;
+      background: #090f20;
       border: 1px dashed rgba(96, 165, 250, 0.55);
       border-radius: 12px;
-      padding: 16px;
+      padding: 14px;
       text-align: center;
-      margin: 16px 0;
+      margin: 14px 0;
     }
 
     .room-code-value {
-      font-size: 2rem;
+      font-size: 1.9rem;
       font-weight: 900;
       letter-spacing: 5px;
       color: #60a5fa;
       margin-top: 4px;
     }
 
-    .players-list {
-      display: grid;
-      gap: 10px;
-      margin: 18px 0;
-    }
-
+    .players-list { display: grid; gap: 8px; margin: 14px 0; }
     .player-slot {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      padding: 12px 14px;
+      align-items: center;
+      padding: 10px 12px;
       border-radius: 10px;
-      background: #0d1326;
+      background: #090f20;
       border: 1px solid var(--border);
     }
 
     .status-msg {
-      margin-top: 14px;
-      padding: 12px 14px;
+      margin-top: 12px;
+      padding: 11px 13px;
       border-radius: 10px;
-      font-size: 0.92rem;
-      background: rgba(59, 130, 246, 0.12);
+      font-size: 0.9rem;
+      background: rgba(59, 130, 246, 0.14);
       border: 1px solid rgba(59, 130, 246, 0.35);
       color: #dbeafe;
     }
 
     .status-msg.err {
-      background: rgba(239, 68, 68, 0.14);
-      border-color: rgba(239, 68, 68, 0.4);
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
       color: #fecaca;
     }
 
-    .game-board-mock {
-      background: #0d1326;
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      margin-top: 14px;
+    .actions-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .actions-row button { flex: 1; min-width: 140px; }
+
+    #game-3d-view {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #070b16;
+      z-index: 20;
     }
 
-    .actions-row {
+    #game-3d-view.active { display: block; }
+    #boardCanvas { width: 100%; height: 100%; display: block; }
+
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 30;
       display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: 14px;
+      left: 12px;
+      right: 12px;
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
       gap: 12px;
-      margin-top: 16px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .players-hud {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
-    .actions-row button {
-      flex: 1;
-      min-width: 150px;
+    .p-chip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      min-width: 130px;
+    }
+
+    .p-chip.active-turn {
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 1px #60a5fa;
+    }
+
+    .controls-hud {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .controls-hud button { width: auto; padding: 9px 14px; font-size: 0.88rem; }
+    .log-box {
+      width: 100%;
+      max-width: 420px;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      line-height: 1.35;
     }
   </style>
 </head>
 <body>
-  <div class="app-shell">
-    <div class="top-bar">
-      <div class="brand">🎲 EuroGra 3D</div>
-      <div class="badge" id="connBadge">
-        <span class="dot" id="connDot"></span>
-        <span id="connText">Menu główne</span>
+  <div class="overlay-shell" id="lobbyShell">
+    <div class="lobby-card">
+      <div class="top-bar">
+        <div class="brand">🎲 EuroGra 3D</div>
+        <div class="badge">
+          <span class="dot" id="connDot"></span>
+          <span id="connText">Menu główne</span>
+        </div>
+      </div>
+
+      <section class="screen active" id="screen-main">
+        <h1>Wybierz tryb gry</h1>
+        <p class="subtitle">
+          Graj offline z AI, lokalnie na jednym urządzeniu albo online między dwoma urządzeniami.
+        </p>
+
+        <label for="nicknameInput">Twój nick</label>
+        <input type="text" id="nicknameInput" maxlength="20" value="Gracz" />
+
+        <div class="grid-2">
+          <div class="card">
+            <div>
+              <h2>🤖 Gra Offline z AI</h2>
+              <p>Graj przeciwko komputerowi (AI) na planszy 3D bez sieci.</p>
+              <label for="aiCountSelect">Liczba przeciwników AI</label>
+              <select id="aiCountSelect">
+                <option value="1" selected>1 przeciwnik AI</option>
+                <option value="2">2 przeciwników AI</option>
+                <option value="3">3 przeciwników AI</option>
+              </select>
+              <label for="aiDifficultySelect">Poziom AI</label>
+              <select id="aiDifficultySelect">
+                <option value="easy">Łatwy</option>
+                <option value="normal" selected>Normalny</option>
+                <option value="hard">Trudny</option>
+              </select>
+            </div>
+            <button class="btn-primary" id="btnStartOfflineAi">Graj z AI (Offline)</button>
+          </div>
+
+          <div class="card">
+            <div>
+              <h2>👥 Gra Lokalna (1 urządzenie)</h2>
+              <p>Partia na jednym ekranie z drugim graczem lub z AI.</p>
+              <label for="localModeSelect">Skład stołu</label>
+              <select id="localModeSelect">
+                <option value="2p" selected>2 graczy na jednym urządzeniu</option>
+                <option value="1p1ai">1 gracz + 1 AI</option>
+              </select>
+            </div>
+            <button class="btn-secondary" id="btnStartLocal">Start gry lokalnej</button>
+          </div>
+
+          <div class="card" style="grid-column: 1 / -1;">
+            <div>
+              <h2>🌐 Gra Online (2 urządzenia)</h2>
+              <p>
+                Gospodarz tworzy pokój i czeka w poczekalni, a gość wpisuje kod i klika <strong>Dołącz do gry</strong>. Po połączeniu startuje plansza 3D.
+              </p>
+            </div>
+            <button class="btn-success" id="btnOpenOnlineLobby">Przejdź do Trybu Online</button>
+          </div>
+        </div>
+
+        <div class="status-msg" id="mainStatus" style="display:none;"></div>
+      </section>
+
+      <section class="screen" id="screen-online-menu">
+        <h1>Tryb Online</h1>
+        <p class="subtitle">
+          Utwórz pokój jako gospodarz albo wpisz kod pokoju i kliknij <strong>Dołącz do gry</strong>.
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <div>
+              <h2>🏠 Utwórz pokój (Gospodarz)</h2>
+              <p>Tworzy pokój i otwiera ekran oczekiwania na drugiego gracza.</p>
+            </div>
+            <button class="btn-primary" id="btnCreateRoom">Utwórz pokój</button>
+          </div>
+
+          <div class="card">
+            <div>
+              <h2>🎟️ Dołącz do pokoju (Gość)</h2>
+              <p>Wpisz kod pokoju i kliknij <strong>Dołącz do gry</strong>.</p>
+              <label for="joinCodeInput">Kod pokoju</label>
+              <input type="text" id="joinCodeInput" class="code-input" maxlength="10" placeholder="NP. A4K92X" />
+            </div>
+            <button class="btn-success" id="btnJoinGame">Dołącz do gry</button>
+          </div>
+        </div>
+
+        <div class="actions-row">
+          <button class="btn-secondary" id="btnBackFromOnlineMenu">← Wróć do menu głównego</button>
+        </div>
+        <div class="status-msg" id="onlineMenuStatus" style="display:none;"></div>
+      </section>
+
+      <section class="screen" id="screen-waiting">
+        <h1 id="waitingTitle">Oczekiwanie na graczy...</h1>
+        <p class="subtitle" id="waitingSubtitle">
+          Przekaż kod drugiemu graczowi, aby mógł dołączyć do gry.
+        </p>
+
+        <div class="room-code-box">
+          <div style="font-size:0.82rem; color:var(--muted);">KOD POKOJU</div>
+          <div class="room-code-value" id="waitingRoomCode">------</div>
+        </div>
+
+        <div class="players-list" id="playersList"></div>
+        <div class="status-msg" id="waitingStatus">⏳ Oczekiwanie na dołączenie drugiego gracza...</div>
+
+        <div class="actions-row">
+          <button class="btn-secondary" id="btnCopyCode">Kopiuj kod pokoju</button>
+          <button class="btn-secondary" id="btnLeaveRoom">Opuść pokój</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="game-3d-view">
+    <div class="hud-top">
+      <div class="hud-pill">
+        <strong id="hudMode">Tryb</strong>
+        <span>·</span>
+        <span id="hudTurn">Tura: -</span>
+      </div>
+      <div class="hud-pill">
+        <button class="btn-secondary" id="btnExit3D" style="width:auto; padding:6px 12px; font-size:0.82rem;">Menu główne</button>
       </div>
     </div>
 
-    <!-- EKRAN 1: GŁÓWNY WYBÓR TRYBU -->
-    <section class="screen active" id="screen-main">
-      <h1>Wybierz tryb gry</h1>
-      <p class="subtitle">
-        Graj offline z AI, lokalnie na jednym urządzeniu albo online między dwoma różnymi urządzeniami.
-      </p>
+    <canvas id="boardCanvas"></canvas>
 
-      <div style="margin-bottom: 18px;">
-        <label for="nicknameInput">Twój nick</label>
-        <input type="text" id="nicknameInput" maxlength="20" placeholder="np. Gracz 1" value="Gracz" />
+    <div class="hud-bottom">
+      <div class="players-hud" id="playersHud"></div>
+      <div class="controls-hud">
+        <div class="log-box" id="gameLog">Rzuć kostką, aby rozpocząć ruch.</div>
+        <button class="btn-primary" id="btnRollDice">🎲 Rzuć kostką</button>
+        <button class="btn-success" id="btnBuyTile" disabled>Kup pole</button>
+        <button class="btn-secondary" id="btnNextTurn" disabled>Zakończ turę</button>
       </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <div>
-            <h2>🤖 Gra Offline z AI</h2>
-            <p>Graj lokalnie przeciwko komputerowi (AI) bez połączenia sieciowego.</p>
-            <label for="aiCountSelect">Liczba przeciwników AI</label>
-            <select id="aiCountSelect">
-              <option value="1" selected>1 przeciwnik AI (1 vs AI)</option>
-              <option value="2">2 przeciwników AI</option>
-              <option value="3">3 przeciwników AI</option>
-            </select>
-            <label for="aiDifficultySelect">Poziom AI</label>
-            <select id="aiDifficultySelect">
-              <option value="easy">Łatwy</option>
-              <option value="normal" selected>Normalny</option>
-              <option value="hard">Trudny</option>
-            </select>
-          </div>
-          <button class="btn-primary" id="btnStartOfflineAi">Graj z AI (Offline)</button>
-        </div>
-
-        <div class="card">
-          <div>
-            <h2>👥 Gra Lokalna (1 urządzenie)</h2>
-            <p>Szybka partia na jednym ekranie z innym graczem lub mieszanką graczy i AI.</p>
-            <label for="localModeSelect">Skład stołu</label>
-            <select id="localModeSelect">
-              <option value="2p" selected>2 graczy na jednym urządzeniu</option>
-              <option value="1p1ai">1 gracz + 1 AI</option>
-            </select>
-          </div>
-          <button class="btn-secondary" id="btnStartLocal">Start gry lokalnej</button>
-        </div>
-
-        <div class="card" style="grid-column: 1 / -1;">
-          <div>
-            <h2>🌐 Gra Online (2 różne urządzenia)</h2>
-            <p>
-              Synchronizacja między dwoma osobnymi urządzeniami (np. telefon + komputer). Gospodarz tworzy pokój, a gość wpisuje kod i klika <strong>Dołącz do gry</strong>.
-            </p>
-          </div>
-          <button class="btn-success" id="btnOpenOnlineLobby">Przejdź do Trybu Online</button>
-        </div>
-      </div>
-
-      <div class="status-msg" id="mainStatus" style="display:none;"></div>
-    </section>
-
-    <!-- EKRAN 2: LOBBY ONLINE -->
-    <section class="screen" id="screen-online-menu">
-      <h1>Tryb Online</h1>
-      <p class="subtitle">
-        Utwórz pokój jako gospodarz albo wpisz kod pokoju i kliknij <strong>Dołącz do gry</strong>.
-      </p>
-
-      <div class="grid-2">
-        <div class="card">
-          <div>
-            <h2>🏠 Utwórz pokój (Gospodarz)</h2>
-            <p>Rejestruje pokój w sieci P2P i otwiera ekran oczekiwania na drugiego gracza.</p>
-          </div>
-          <button class="btn-primary" id="btnCreateRoom">Utwórz pokój</button>
-        </div>
-
-        <div class="card">
-          <div>
-            <h2>🎟️ Dołącz do pokoju (Gość)</h2>
-            <p>Wpisz kod pokoju od gospodarza i kliknij <strong>Dołącz do gry</strong>.</p>
-            <label for="joinCodeInput">Kod pokoju</label>
-            <input type="text" id="joinCodeInput" class="code-input" maxlength="10" placeholder="NP. A4K92X" />
-          </div>
-          <button class="btn-success" id="btnJoinGame">Dołącz do gry</button>
-        </div>
-      </div>
-
-      <div class="actions-row">
-        <button class="btn-secondary" id="btnBackFromOnlineMenu">← Wróć do menu głównego</button>
-      </div>
-
-      <div class="status-msg" id="onlineMenuStatus" style="display:none;"></div>
-    </section>
-
-    <!-- EKRAN 3: OCZEKIWANIE NA GRACZY -->
-    <section class="screen" id="screen-waiting">
-      <h1 id="waitingTitle">Oczekiwanie na graczy...</h1>
-      <p class="subtitle" id="waitingSubtitle">
-        Pokój jest gotowy. Przekaż kod drugiemu graczowi, aby mógł dołączyć do gry.
-      </p>
-
-      <div class="room-code-box">
-        <div style="font-size:0.85rem; color:var(--muted);">KOD POKOJU</div>
-        <div class="room-code-value" id="waitingRoomCode">------</div>
-      </div>
-
-      <div class="players-list" id="playersList"></div>
-
-      <div class="status-msg" id="waitingStatus">
-        ⏳ Oczekiwanie na dołączenie drugiego gracza...
-      </div>
-
-      <div class="actions-row">
-        <button class="btn-secondary" id="btnCopyCode">Kopiuj kod pokoju</button>
-        <button class="btn-secondary" id="btnLeaveRoom">Opuść pokój</button>
-      </div>
-    </section>
-
-    <!-- EKRAN 4: AKTYWNA GRA -->
-    <section class="screen" id="screen-game">
-      <h1 id="gameTitle">Gra rozpoczęta!</h1>
-      <p class="subtitle" id="gameSubtitle">
-        Tryb: <strong id="gameModeLabel">-</strong> · Tura: <strong id="currentTurnPlayer">-</strong>
-      </p>
-
-      <div class="game-board-mock">
-        <p style="margin-bottom:12px;">
-          Miejsce na podpięcie właściwej planszy 3D i silnika gry (np. <code>startEuroGra3D(sessionState)</code>).
-        </p>
-        <div id="gamePlayersSummary" style="color:var(--muted); font-size:0.95rem;"></div>
-
-        <div class="actions-row">
-          <button class="btn-primary" id="btnEndTurn">Zakończ turę</button>
-          <button class="btn-secondary" id="btnExitGame">Wyjdź do menu głównego</button>
-        </div>
-      </div>
-    </section>
+    </div>
   </div>
 
   <script>
     const PEER_PREFIX = "EUROGRA3D_RM_";
 
+    const TILES = [
+      { name: "START", price: 0, rent: 0, color: "#10b981" },
+      { name: "Lizbona", price: 120, rent: 25, color: "#38bdf8" },
+      { name: "Madryt", price: 140, rent: 30, color: "#38bdf8" },
+      { name: "Szansa", price: 0, rent: 0, color: "#f59e0b" },
+      { name: "Rzym", price: 180, rent: 40, color: "#a855f7" },
+      { name: "Wiedeń", price: 200, rent: 45, color: "#a855f7" },
+      { name: "Postój", price: 0, rent: 0, color: "#64748b" },
+      { name: "Praga", price: 220, rent: 50, color: "#f97316" },
+      { name: "Berlin", price: 250, rent: 60, color: "#f97316" },
+      { name: "Kasa", price: 0, rent: 0, color: "#eab308" },
+      { name: "Paryż", price: 280, rent: 70, color: "#ef4444" },
+      { name: "Warszawa", price: 300, rent: 80, color: "#ef4444" }
+    ];
+
     class P2PRoomClient {
-      constructor({ onOpen, onMessage, onPeerDisconnected, onError }) {
-        this.onOpen = onOpen;
+      constructor({ onMessage, onPeerDisconnected, onError }) {
         this.onMessage = onMessage;
         this.onPeerDisconnected = onPeerDisconnected;
         this.onError = onError;
@@ -444,24 +474,17 @@
       hostRoom(roomCode, onRoomReady) {
         this.destroy();
         this.destroyed = false;
-        const peerId = PEER_PREFIX + roomCode;
-        this.peer = new Peer(peerId, { debug: 0 });
-
+        this.peer = new Peer(PEER_PREFIX + roomCode, { debug: 0 });
         this.peer.on("open", () => {
-          if (this.destroyed) return;
-          if (typeof onRoomReady === "function") onRoomReady();
-          if (typeof this.onOpen === "function") this.onOpen();
+          if (!this.destroyed && typeof onRoomReady === "function") onRoomReady();
         });
-
-        this.peer.on("connection", (incomingConn) => {
+        this.peer.on("connection", (incoming) => {
           if (this.destroyed) return;
-          this.conn = incomingConn;
-          this._bindConn(incomingConn);
+          this.conn = incoming;
+          this._bindConn(incoming);
         });
-
         this.peer.on("error", (err) => {
-          if (this.destroyed) return;
-          if (typeof this.onError === "function") this.onError(err);
+          if (!this.destroyed && typeof this.onError === "function") this.onError(err);
         });
       }
 
@@ -469,41 +492,29 @@
         this.destroy();
         this.destroyed = false;
         this.peer = new Peer(undefined, { debug: 0 });
-
         this.peer.on("open", () => {
           if (this.destroyed) return;
-          const targetId = PEER_PREFIX + roomCode;
-          const conn = this.peer.connect(targetId, { reliable: true });
+          const conn = this.peer.connect(PEER_PREFIX + roomCode, { reliable: true });
           this.conn = conn;
           this._bindConn(conn, onConnected);
         });
-
         this.peer.on("error", (err) => {
-          if (this.destroyed) return;
-          if (typeof this.onError === "function") this.onError(err);
+          if (!this.destroyed && typeof this.onError === "function") this.onError(err);
         });
       }
 
       _bindConn(conn, onConnected) {
         conn.on("open", () => {
-          if (this.destroyed) return;
-          if (typeof onConnected === "function") onConnected();
-          if (typeof this.onOpen === "function") this.onOpen();
+          if (!this.destroyed && typeof onConnected === "function") onConnected();
         });
-
         conn.on("data", (data) => {
-          if (this.destroyed || !data) return;
-          if (typeof this.onMessage === "function") this.onMessage(data);
+          if (!this.destroyed && data && typeof this.onMessage === "function") this.onMessage(data);
         });
-
         conn.on("close", () => {
-          if (this.destroyed) return;
-          if (typeof this.onPeerDisconnected === "function") this.onPeerDisconnected();
+          if (!this.destroyed && typeof this.onPeerDisconnected === "function") this.onPeerDisconnected();
         });
-
         conn.on("error", (err) => {
-          if (this.destroyed) return;
-          if (typeof this.onError === "function") this.onError(err);
+          if (!this.destroyed && typeof this.onError === "function") this.onError(err);
         });
       }
 
@@ -517,12 +528,8 @@
 
       destroy() {
         this.destroyed = true;
-        try {
-          if (this.conn) this.conn.close();
-        } catch {}
-        try {
-          if (this.peer) this.peer.destroy();
-        } catch {}
+        try { if (this.conn) this.conn.close(); } catch {}
+        try { if (this.peer) this.peer.destroy(); } catch {}
         this.conn = null;
         this.peer = null;
       }
@@ -533,22 +540,25 @@
       role: null,
       roomCode: null,
       myId: "p_" + Math.random().toString(36).slice(2, 8),
-      myName: "Gracz",
       players: [],
+      owners: {},
       started: false,
       turnIndex: 0,
+      hasRolled: false,
       p2p: null,
-      joinTimer: null
+      joinTimer: null,
+      lastLog: "Rzuć kostką, aby rozpocząć ruch."
     };
 
     const els = {
+      lobbyShell: document.getElementById("lobbyShell"),
+      game3DView: document.getElementById("game-3d-view"),
       connDot: document.getElementById("connDot"),
       connText: document.getElementById("connText"),
       screens: {
         main: document.getElementById("screen-main"),
         onlineMenu: document.getElementById("screen-online-menu"),
-        waiting: document.getElementById("screen-waiting"),
-        game: document.getElementById("screen-game")
+        waiting: document.getElementById("screen-waiting")
       },
       nicknameInput: document.getElementById("nicknameInput"),
       aiCountSelect: document.getElementById("aiCountSelect"),
@@ -570,12 +580,132 @@
       waitingStatus: document.getElementById("waitingStatus"),
       btnCopyCode: document.getElementById("btnCopyCode"),
       btnLeaveRoom: document.getElementById("btnLeaveRoom"),
-      gameModeLabel: document.getElementById("gameModeLabel"),
-      currentTurnPlayer: document.getElementById("currentTurnPlayer"),
-      gamePlayersSummary: document.getElementById("gamePlayersSummary"),
-      btnEndTurn: document.getElementById("btnEndTurn"),
-      btnExitGame: document.getElementById("btnExitGame")
+      hudMode: document.getElementById("hudMode"),
+      hudTurn: document.getElementById("hudTurn"),
+      playersHud: document.getElementById("playersHud"),
+      gameLog: document.getElementById("gameLog"),
+      btnRollDice: document.getElementById("btnRollDice"),
+      btnBuyTile: document.getElementById("btnBuyTile"),
+      btnNextTurn: document.getElementById("btnNextTurn"),
+      btnExit3D: document.getElementById("btnExit3D"),
+      boardCanvas: document.getElementById("boardCanvas")
     };
+
+    let scene, camera, renderer, pawnMeshes = [], ownerRings = [], tileWorldCoords = [];
+
+    function initThreeBoard() {
+      if (renderer) return;
+      const width = window.innerWidth || 800;
+      const height = window.innerHeight || 600;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x070c18);
+
+      camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      camera.position.set(0, 14.5, 13.5);
+      camera.lookAt(0, 0, 0);
+
+      renderer = new THREE.WebGLRenderer({ canvas: els.boardCanvas, antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+      scene.add(ambient);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+      dirLight.position.set(8, 16, 10);
+      scene.add(dirLight);
+
+      const boardBase = new THREE.Mesh(
+        new THREE.BoxGeometry(10.6, 0.4, 10.6),
+        new THREE.MeshStandardMaterial({ color: 0x13203d })
+      );
+      boardBase.position.y = -0.25;
+      scene.add(boardBase);
+
+      const positions = [
+        [-3.8, 0, 3.8], [-1.3, 0, 3.8], [1.3, 0, 3.8], [3.8, 0, 3.8],
+        [3.8, 0, 1.3], [3.8, 0, -1.3], [3.8, 0, -3.8], [1.3, 0, -3.8],
+        [-1.3, 0, -3.8], [-3.8, 0, -3.8], [-3.8, 0, -1.3], [-3.8, 0, 1.3]
+      ];
+
+      tileWorldCoords = positions.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+
+      TILES.forEach((tile, idx) => {
+        const pos = tileWorldCoords[idx];
+        const tileMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(2.1, 0.25, 2.1),
+          new THREE.MeshStandardMaterial({ color: new THREE.Color(tile.color) })
+        );
+        tileMesh.position.set(pos.x, 0.05, pos.z);
+        scene.add(tileMesh);
+
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.68, 0.84, 24),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, visible: false })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(pos.x, 0.2, pos.z);
+        scene.add(ring);
+        ownerRings.push(ring);
+      });
+
+      window.addEventListener("resize", () => {
+        if (!renderer || !camera) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      const animate = () => {
+        requestAnimationFrame(animate);
+        pawnMeshes.forEach((p, i) => {
+          if (p) p.position.y = 0.65 + Math.sin(performance.now() * 0.004 + i) * 0.06;
+        });
+        renderer.render(scene, camera);
+      };
+      animate();
+    }
+
+    function rebuildPawns3D() {
+      if (!scene) return;
+      pawnMeshes.forEach((m) => scene.remove(m));
+      pawnMeshes = [];
+
+      state.players.forEach((player) => {
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.42, 0.9, 20),
+          new THREE.MeshStandardMaterial({ color: new THREE.Color(player.color || "#60a5fa") })
+        );
+        scene.add(mesh);
+        pawnMeshes.push(mesh);
+      });
+      updateBoardVisuals3D();
+    }
+
+    function updateBoardVisuals3D() {
+      if (!scene) return;
+      state.players.forEach((player, idx) => {
+        const mesh = pawnMeshes[idx];
+        const coord = tileWorldCoords[player.pos % TILES.length];
+        if (mesh && coord) {
+          const offset = (idx - (state.players.length - 1) / 2) * 0.45;
+          mesh.position.set(coord.x + offset, 0.65, coord.z + offset * 0.4);
+        }
+      });
+
+      ownerRings.forEach((ring, tIdx) => {
+        const ownerId = state.owners[tIdx];
+        const owner = state.players.find((p) => p.id === ownerId);
+        if (owner) {
+          ring.material.color.set(owner.color);
+          ring.material.visible = true;
+        } else {
+          ring.material.visible = false;
+        }
+      });
+    }
 
     function showScreen(key) {
       Object.values(els.screens).forEach((s) => s.classList.remove("active"));
@@ -600,48 +730,170 @@
 
     function generateRoomCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "";
-      for (let i = 0; i < 6; i++) {
-        code += chars[Math.floor(Math.random() * chars.length)];
-      }
-      return code;
+      let out = "";
+      for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
     }
 
     function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function canCurrentDeviceControlTurn() {
+      const active = state.players[state.turnIndex % state.players.length];
+      if (!active || active.isAI) return false;
+      if (state.mode === "online") {
+        return active.id === state.myId;
+      }
+      return true;
+    }
+
+    function syncOnlineState() {
+      if (state.mode === "online" && state.p2p) {
+        state.p2p.send({
+          type: "GAME_STATE_SYNC",
+          gameState: {
+            players: state.players,
+            owners: state.owners,
+            turnIndex: state.turnIndex,
+            hasRolled: state.hasRolled,
+            lastLog: state.lastLog
+          }
+        });
+      }
+    }
+
+    function renderGameHUD() {
+      const modeMap = {
+        offline_ai: "Offline z AI",
+        local: "Lokalna",
+        online: "Online · Pokój " + (state.roomCode || "")
+      };
+      const active = state.players[state.turnIndex % state.players.length];
+      els.hudMode.textContent = modeMap[state.mode] || "Gra";
+      els.hudTurn.textContent = "Tura: " + (active ? active.name : "-");
+      els.gameLog.textContent = state.lastLog;
+
+      els.playersHud.innerHTML = "";
+      state.players.forEach((p, i) => {
+        const chip = document.createElement("div");
+        chip.className = "p-chip" + (i === state.turnIndex ? " active-turn" : "");
+        const tile = TILES[p.pos % TILES.length];
+        chip.innerHTML = `
+          <div style="font-weight:700; color:${p.color};">${escapeHtml(p.name)}</div>
+          <div>${p.cash} € · ${escapeHtml(tile.name)}</div>
+        `;
+        els.playersHud.appendChild(chip);
+      });
+
+      const controllable = canCurrentDeviceControlTurn();
+      const currentTile = active ? TILES[active.pos % TILES.length] : null;
+      const canBuy = controllable && state.hasRolled && currentTile && currentTile.price > 0 && !state.owners[active.pos] && active.cash >= currentTile.price;
+
+      els.btnRollDice.disabled = !controllable || state.hasRolled;
+      els.btnBuyTile.disabled = !canBuy;
+      els.btnNextTurn.disabled = !controllable || !state.hasRolled;
+
+      updateBoardVisuals3D();
+    }
+
+    function performDiceRoll() {
+      if (state.hasRolled || !state.players.length) return;
+      const active = state.players[state.turnIndex % state.players.length];
+      const dice = Math.floor(Math.random() * 6) + 1;
+      const prevPos = active.pos;
+      active.pos = (active.pos + dice) % TILES.length;
+
+      if (active.pos < prevPos) {
+        active.cash += 200;
+      }
+
+      const tile = TILES[active.pos];
+      state.hasRolled = true;
+      state.lastLog = `${active.name} wyrzucił ${dice} i stanął na polu ${tile.name}.`;
+
+      const ownerId = state.owners[active.pos];
+      if (ownerId && ownerId !== active.id && tile.rent > 0) {
+        const owner = state.players.find((p) => p.id === ownerId);
+        active.cash = Math.max(0, active.cash - tile.rent);
+        if (owner) owner.cash += tile.rent;
+        state.lastLog += ` Czynsz ${tile.rent} € dla ${owner ? owner.name : "właściciela"}.`;
+      }
+
+      renderGameHUD();
+      syncOnlineState();
+
+      if (active.isAI) {
+        setTimeout(() => {
+          if (!state.started || state.players[state.turnIndex]?.id !== active.id) return;
+          if (tile.price > 0 && !state.owners[active.pos] && active.cash >= tile.price) {
+            active.cash -= tile.price;
+            state.owners[active.pos] = active.id;
+            state.lastLog = `${active.name} kupił pole ${tile.name} za ${tile.price} €.`;
+            renderGameHUD();
+          }
+          setTimeout(() => performNextTurn(), 550);
+        }, 550);
+      }
+    }
+
+    function performBuyTile() {
+      const active = state.players[state.turnIndex % state.players.length];
+      if (!active || !state.hasRolled) return;
+      const tile = TILES[active.pos];
+      if (!tile || tile.price <= 0 || state.owners[active.pos] || active.cash < tile.price) return;
+
+      active.cash -= tile.price;
+      state.owners[active.pos] = active.id;
+      state.lastLog = `${active.name} kupił ${tile.name} za ${tile.price} €.`;
+      renderGameHUD();
+      syncOnlineState();
+    }
+
+    function performNextTurn() {
+      if (!state.players.length) return;
+      state.turnIndex = (state.turnIndex + 1) % state.players.length;
+      state.hasRolled = false;
+      const nextP = state.players[state.turnIndex];
+      state.lastLog = `Tura gracza ${nextP.name}.`;
+      renderGameHUD();
+      syncOnlineState();
+
+      if (nextP.isAI && state.mode !== "online") {
+        setTimeout(() => performDiceRoll(), 600);
+      }
     }
 
     function startMatch() {
       if (state.started) return;
       state.started = true;
       clearTimeout(state.joinTimer);
+      state.owners = {};
+      state.turnIndex = 0;
+      state.hasRolled = false;
 
-      const modeTextMap = {
-        offline_ai: "Offline z AI",
-        local: "Lokalna (1 urządzenie)",
-        online: "Online (Pokój " + (state.roomCode || "") + ")"
-      };
+      const palette = ["#60a5fa", "#f472b6", "#34d399", "#fbbf24"];
+      state.players = state.players.map((p, idx) => ({
+        pos: 0,
+        cash: 1500,
+        color: palette[idx % palette.length],
+        isAI: Boolean(p.isAI),
+        ...p
+      }));
 
-      const label = modeTextMap[state.mode] || "Gra";
-      els.gameModeLabel.textContent = label;
-      setBadge("ok", label + " · Gra trwa");
-      renderGameTurn();
-      showScreen("game");
+      els.lobbyShell.style.display = "none";
+      els.game3DView.classList.add("active");
+      initThreeBoard();
+      rebuildPawns3D();
+      renderGameHUD();
+
+      const first = state.players[0];
+      if (first && first.isAI && state.mode !== "online") {
+        setTimeout(() => performDiceRoll(), 650);
+      }
     }
 
-    function renderGameTurn() {
-      if (!state.players.length) return;
-      const active = state.players[state.turnIndex % state.players.length];
-      els.currentTurnPlayer.textContent = active ? active.name : "Gracz";
-      els.gamePlayersSummary.textContent =
-        "Gracze: " + state.players.map((p) => `${p.name} [${p.kind}]`).join(" · ");
-    }
-
-    function renderWaitingRoom(customStatusText) {
+    function renderWaitingRoom(customStatus) {
       els.waitingRoomCode.textContent = state.roomCode;
       els.playersList.innerHTML = "";
 
@@ -650,10 +902,7 @@
 
       const hostRow = document.createElement("div");
       hostRow.className = "player-slot";
-      hostRow.innerHTML = `
-        <span>🏠 ${host ? escapeHtml(host.name) : "Gospodarz"}</span>
-        <span style="color:var(--ok); font-weight:700;">Gotowy</span>
-      `;
+      hostRow.innerHTML = `<span>🏠 ${escapeHtml(host ? host.name : "Gospodarz")}</span><span style="color:var(--ok); font-weight:700;">Gotowy</span>`;
       els.playersList.appendChild(hostRow);
 
       const guestRow = document.createElement("div");
@@ -665,12 +914,12 @@
 
       if (state.role === "host") {
         els.waitingTitle.textContent = "Pokój utworzony — oczekiwanie na graczy";
-        els.waitingSubtitle.textContent = "Gra uruchomi się automatycznie, gdy drugi gracz na innym urządzeniu wpisze kod i kliknie „Dołącz do gry”.";
-        els.waitingStatus.textContent = customStatusText || "⏳ Oczekiwanie na dołączenie drugiego gracza...";
+        els.waitingSubtitle.textContent = "Gra 3D uruchomi się, gdy drugi gracz wpisze kod i kliknie „Dołącz do gry”.";
+        els.waitingStatus.textContent = customStatus || "⏳ Oczekiwanie na dołączenie drugiego gracza...";
       } else {
         els.waitingTitle.textContent = "Łączenie z pokojem...";
         els.waitingSubtitle.textContent = "Nawiązywanie połączenia z pokojem gospodarza.";
-        els.waitingStatus.textContent = customStatusText || "🔄 Szukanie pokoju i wysyłanie zgłoszenia...";
+        els.waitingStatus.textContent = customStatus || "🔄 Szukanie pokoju i wysyłanie zgłoszenia...";
       }
     }
 
@@ -678,42 +927,45 @@
       if (!msg || !msg.type || state.mode !== "online") return;
 
       if (state.role === "host" && msg.type === "JOIN_REQUEST") {
-        const alreadyIn = state.players.some((p) => p.id === msg.player.id);
-        if (!alreadyIn && state.players.length < 2) {
-          state.players.push({
-            id: msg.player.id,
-            name: msg.player.name,
-            role: "guest",
-            kind: "Gracz Online"
-          });
+        const exists = state.players.some((p) => p.id === msg.player.id);
+        if (!exists && state.players.length < 2) {
+          state.players.push({ id: msg.player.id, name: msg.player.name, role: "guest", kind: "Gracz Online" });
         }
 
-        const payload = {
-          type: "ROOM_SYNC",
-          state: {
-            players: state.players,
-            turnIndex: 0,
-            started: true
-          }
-        };
+        const palette = ["#60a5fa", "#f472b6"];
+        const syncedPlayers = state.players.map((p, i) => ({
+          ...p,
+          pos: 0,
+          cash: 1500,
+          color: palette[i % palette.length],
+          isAI: false
+        }));
 
-        state.p2p.send(payload);
-        renderWaitingRoom("✅ Gracz dołączył! Uruchamianie gry...");
-        setTimeout(() => startMatch(), 300);
+        state.p2p.send({
+          type: "ROOM_SYNC",
+          state: { players: syncedPlayers, turnIndex: 0, started: true }
+        });
+
+        state.players = syncedPlayers;
+        renderWaitingRoom("✅ Gracz dołączył! Uruchamianie planszy 3D...");
+        setTimeout(() => startMatch(), 250);
       }
 
       if (state.role === "guest" && msg.type === "ROOM_SYNC") {
         clearTimeout(state.joinTimer);
         state.players = msg.state.players || [];
         state.turnIndex = msg.state.turnIndex || 0;
-        if (msg.state.started) {
-          startMatch();
-        }
+        if (msg.state.started) startMatch();
       }
 
-      if (msg.type === "TURN_CHANGED" && typeof msg.turnIndex === "number") {
-        state.turnIndex = msg.turnIndex;
-        renderGameTurn();
+      if (msg.type === "GAME_STATE_SYNC" && msg.gameState && state.started) {
+        state.players = msg.gameState.players || state.players;
+        state.owners = msg.gameState.owners || state.owners;
+        state.turnIndex = typeof msg.gameState.turnIndex === "number" ? msg.gameState.turnIndex : state.turnIndex;
+        state.hasRolled = Boolean(msg.gameState.hasRolled);
+        state.lastLog = msg.gameState.lastLog || state.lastLog;
+        rebuildPawns3D();
+        renderGameHUD();
       }
     }
 
@@ -725,44 +977,37 @@
       }
       els.btnCreateRoom.disabled = false;
       els.btnJoinGame.disabled = false;
+      els.game3DView.classList.remove("active");
+      els.lobbyShell.style.display = "flex";
       state.mode = "menu";
       state.role = null;
       state.roomCode = null;
       state.players = [];
       state.started = false;
-      state.turnIndex = 0;
       hideError(els.mainStatus);
       hideError(els.onlineMenuStatus);
       setBadge("", "Menu główne");
       showScreen("main");
     }
 
-    // 1. Offline z AI
     els.btnStartOfflineAi.addEventListener("click", () => {
       hideError(els.mainStatus);
       const nick = (els.nicknameInput.value || "").trim() || "Gracz";
-      const aiCount = Number(els.aiCountSelect.value) || 1;
+      const count = Number(els.aiCountSelect.value) || 1;
       const diff = els.aiDifficultySelect.value;
 
       state.mode = "offline_ai";
       state.role = null;
       state.roomCode = null;
       state.started = false;
-      state.turnIndex = 0;
-      state.players = [{ id: state.myId, name: nick, kind: "Człowiek (Offline)" }];
+      state.players = [{ id: state.myId, name: nick, kind: "Człowiek", isAI: false }];
 
-      for (let i = 1; i <= aiCount; i++) {
-        state.players.push({
-          id: "ai_" + i,
-          name: `AI ${i} (${diff})`,
-          kind: "AI Offline"
-        });
+      for (let i = 1; i <= count; i++) {
+        state.players.push({ id: "ai_" + i, name: `AI ${i} (${diff})`, kind: "AI", isAI: true });
       }
-
       startMatch();
     });
 
-    // 2. Gra Lokalna na 1 urządzeniu
     els.btnStartLocal.addEventListener("click", () => {
       hideError(els.mainStatus);
       const nick = (els.nicknameInput.value || "").trim() || "Gracz 1";
@@ -772,19 +1017,16 @@
       state.role = null;
       state.roomCode = null;
       state.started = false;
-      state.turnIndex = 0;
-      state.players = [{ id: state.myId, name: nick, kind: "Lokalny" }];
+      state.players = [{ id: state.myId, name: nick, kind: "Lokalny", isAI: false }];
 
       if (localMode === "1p1ai") {
-        state.players.push({ id: "ai_local_1", name: "AI Lokalny", kind: "AI" });
+        state.players.push({ id: "ai_local_1", name: "AI Lokalny", kind: "AI", isAI: true });
       } else {
-        state.players.push({ id: "p_local_2", name: "Gracz 2", kind: "Lokalny" });
+        state.players.push({ id: "p_local_2", name: "Gracz 2", kind: "Lokalny", isAI: false });
       }
-
       startMatch();
     });
 
-    // 3. Wejście do trybu Online
     els.btnOpenOnlineLobby.addEventListener("click", () => {
       hideError(els.mainStatus);
       hideError(els.onlineMenuStatus);
@@ -795,7 +1037,6 @@
 
     els.btnBackFromOnlineMenu.addEventListener("click", resetToMainMenu);
 
-    // 4. Gospodarz tworzy pokój
     els.btnCreateRoom.addEventListener("click", () => {
       hideError(els.onlineMenuStatus);
       const nick = (els.nicknameInput.value || "").trim() || "Gospodarz";
@@ -804,10 +1045,8 @@
       state.mode = "online";
       state.role = "host";
       state.roomCode = code;
-      state.myName = nick;
       state.started = false;
-      state.turnIndex = 0;
-      state.players = [{ id: state.myId, name: nick, role: "host", kind: "Gospodarz" }];
+      state.players = [{ id: state.myId, name: nick, role: "host", kind: "Gospodarz", isAI: false }];
 
       els.btnCreateRoom.disabled = true;
       setBadge("", "Rejestrowanie pokoju " + code + "...");
@@ -826,10 +1065,7 @@
           if (state.started) return;
           els.btnCreateRoom.disabled = false;
           showScreen("onlineMenu");
-          showError(
-            els.onlineMenuStatus,
-            "Nie udało się utworzyć pokoju (" + (err && err.type ? err.type : "błąd sieci") + "). Spróbuj ponownie."
-          );
+          showError(els.onlineMenuStatus, "Nie udało się utworzyć pokoju (" + (err && err.type ? err.type : "błąd sieci") + ").");
         }
       });
 
@@ -840,7 +1076,6 @@
       });
     });
 
-    // 5. Gość wpisuje kod i klika "Dołącz do gry"
     els.btnJoinGame.addEventListener("click", () => {
       hideError(els.onlineMenuStatus);
       const code = (els.joinCodeInput.value || "").trim().toUpperCase();
@@ -850,19 +1085,16 @@
         showError(els.onlineMenuStatus, "Wpisz kod pokoju, aby dołączyć do gry.");
         return;
       }
-
       if (typeof Peer === "undefined") {
-        showError(els.onlineMenuStatus, "Brak połączenia z biblioteką sieciową (sprawdź dostęp do internetu).");
+        showError(els.onlineMenuStatus, "Brak połączenia z biblioteką sieciową.");
         return;
       }
 
       state.mode = "online";
       state.role = "guest";
       state.roomCode = code;
-      state.myName = nick;
       state.started = false;
-      state.turnIndex = 0;
-      state.players = [{ id: state.myId, name: nick, role: "guest", kind: "Gość" }];
+      state.players = [{ id: state.myId, name: nick, role: "guest", kind: "Gość", isAI: false }];
 
       els.btnJoinGame.disabled = true;
       setBadge("", "Łączenie z " + code + "...");
@@ -876,35 +1108,25 @@
           clearTimeout(state.joinTimer);
           els.btnJoinGame.disabled = false;
           showScreen("onlineMenu");
-          const errType = err && err.type ? err.type : "";
-          if (errType === "peer-unavailable") {
-            showError(els.onlineMenuStatus, "Nie znaleziono pokoju o kodzie " + code + ". Sprawdź kod i czy gospodarz utworzył pokój.");
-          } else {
-            showError(els.onlineMenuStatus, "Nie udało się połączyć z pokojem " + code + " (" + (errType || "błąd połączenia") + ").");
-          }
+          const t = err && err.type ? err.type : "";
+          showError(els.onlineMenuStatus, t === "peer-unavailable"
+            ? "Nie znaleziono pokoju o kodzie " + code + "."
+            : "Nie udało się połączyć z pokojem " + code + ".");
         }
       });
 
       state.p2p.joinRoom(code, () => {
-        state.p2p.send({
-          type: "JOIN_REQUEST",
-          player: { id: state.myId, name: nick }
-        });
+        state.p2p.send({ type: "JOIN_REQUEST", player: { id: state.myId, name: nick } });
         renderWaitingRoom("✅ Połączono z pokojem. Oczekiwanie na start gry...");
       });
 
       state.joinTimer = setTimeout(() => {
         if (!state.started) {
-          if (state.p2p) {
-            state.p2p.destroy();
-            state.p2p = null;
-          }
+          if (state.p2p) state.p2p.destroy();
+          state.p2p = null;
           els.btnJoinGame.disabled = false;
           showScreen("onlineMenu");
-          showError(
-            els.onlineMenuStatus,
-            "Nie znaleziono pokoju o kodzie " + code + " (upłynął limit czasu połączenia)."
-          );
+          showError(els.onlineMenuStatus, "Nie znaleziono pokoju o kodzie " + code + ".");
         }
       }, 9000);
     });
@@ -913,26 +1135,17 @@
       if (!state.roomCode) return;
       try {
         await navigator.clipboard.writeText(state.roomCode);
-        els.waitingStatus.textContent = "✅ Skopiowano kod pokoju: " + state.roomCode + " — czekam na drugiego gracza...";
+        els.waitingStatus.textContent = "✅ Skopiowano kod pokoju: " + state.roomCode;
       } catch {
         els.waitingStatus.textContent = "Kod pokoju: " + state.roomCode;
       }
     });
 
-    els.btnEndTurn.addEventListener("click", () => {
-      if (!state.players.length) return;
-      state.turnIndex = (state.turnIndex + 1) % state.players.length;
-      renderGameTurn();
-      if (state.mode === "online" && state.p2p) {
-        state.p2p.send({
-          type: "TURN_CHANGED",
-          turnIndex: state.turnIndex
-        });
-      }
-    });
-
+    els.btnRollDice.addEventListener("click", performDiceRoll);
+    els.btnBuyTile.addEventListener("click", performBuyTile);
+    els.btnNextTurn.addEventListener("click", performNextTurn);
     els.btnLeaveRoom.addEventListener("click", resetToMainMenu);
-    els.btnExitGame.addEventListener("click", resetToMainMenu);
+    els.btnExit3D.addEventListener("click", resetToMainMenu);
   </script>
 </body>
 </html>
